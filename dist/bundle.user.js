@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         沉浸式知乎_让知乎成为你深度阅读、外语学习、认知提升的工具
 // @namespace    https://github.com/connectedGraph
-// @version      5.1.6
+// @version      5.1.7
 // @description  让知乎成为你深度阅读、外语学习、认知提升的工具
 // @author       Rap
 // @homepageURL  https://github.com/connectedGraph/zhihu-immersive-reader
@@ -23,6 +23,8 @@
 // @connect      www.zhihu.com
 // @connect      zhuanlan.zhihu.com
 // @connect      *.zhihu.com
+// @connect      zhimg.com
+// @connect      *.zhimg.com
 // @connect      *
 // @license      MIT
 // @downloadURL https://update.greasyfork.org/scripts/573678/%E6%B2%89%E6%B5%B8%E5%BC%8F%E7%9F%A5%E4%B9%8E_%E8%AE%A9%E7%9F%A5%E4%B9%8E%E6%88%90%E4%B8%BA%E4%BD%A0%E6%B7%B1%E5%BA%A6%E9%98%85%E8%AF%BB%E3%80%81%E5%A4%96%E8%AF%AD%E5%AD%A6%E4%B9%A0%E3%80%81%E8%AE%A4%E7%9F%A5%E6%8F%90%E5%8D%87%E7%9A%84%E5%B7%A5%E5%85%B7.user.js
@@ -5752,36 +5754,49 @@ archetype, oneliner, impression, depth, relevance, tags。`;
 
     function gmFetchBlob(url) {
         return new Promise((resolve, reject) => {
-            const xhr = getUserscriptXHR();
-            if (!xhr) {
-                fetch(url, { credentials: 'include', cache: 'force-cache' })
-                    .then(res => res.ok ? res.blob() : Promise.reject(new Error(`HTTP ${res.status}`)))
-                    .then(resolve)
-                    .catch(reject);
-                return;
-            }
+            // 页面内 fetch 优先：zhimg 图床（pica/pic1-4.zhimg.com）等公开图 CDN 的 GET
+            // 响应带 Access-Control-Allow-Origin: *，直接用页面 fetch 即可拿到 Blob，
+            // 完全不经过 GM_xmlhttpRequest，避免油猴反复弹「试图访问跨源资源」确认框。
+            // 注意必须 credentials:'omit'——通配符 CORS 不允许带 cookie 的请求。
+            fetch(url, { credentials: 'omit', cache: 'force-cache' })
+                .then(res => {
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return res.blob();
+                })
+                .then(resolve)
+                .catch(() => {
+                    // fetch 失败（无 CORS 的站点、网络错误等）再退回 GM 请求。
+                    const xhr = getUserscriptXHR();
+                    if (!xhr) {
+                        fetch(url, { credentials: 'include', cache: 'force-cache' })
+                            .then(res => res.ok ? res.blob() : Promise.reject(new Error(`HTTP ${res.status}`)))
+                            .then(resolve)
+                            .catch(reject);
+                        return;
+                    }
 
-            xhr({
-                method: 'GET',
-                url,
-                timeout: 30000,
-                anonymous: false,
-                responseType: 'blob',
-                headers: { 'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' },
-                onload: res => {
-                    if (res.status < 200 || res.status >= 300) {
-                        reject(new Error(`HTTP ${res.status}`));
-                        return;
-                    }
-                    if (res.response instanceof Blob) {
-                        resolve(res.response);
-                        return;
-                    }
-                    reject(new Error('图片响应不是 Blob'));
-                },
-                onerror: err => reject(new Error(`图片抓取失败：${err?.error || err?.message || '未知错误'}`)),
-                ontimeout: () => reject(new Error('图片抓取超时'))
-            });
+                    xhr({
+                        method: 'GET',
+                        url,
+                        timeout: 30000,
+                        anonymous: false,
+                        responseType: 'blob',
+                        headers: { 'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' },
+                        onload: res => {
+                            if (res.status < 200 || res.status >= 300) {
+                                reject(new Error(`HTTP ${res.status}`));
+                                return;
+                            }
+                            if (res.response instanceof Blob) {
+                                resolve(res.response);
+                                return;
+                            }
+                            reject(new Error('图片响应不是 Blob'));
+                        },
+                        onerror: err => reject(new Error(`图片抓取失败：${err?.error || err?.message || '未知错误'}`)),
+                        ontimeout: () => reject(new Error('图片抓取超时'))
+                    });
+                });
         });
     }
 
