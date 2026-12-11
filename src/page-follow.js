@@ -350,7 +350,7 @@
                 onLoadNext: (controller, status) => refreshFollowAfterScroll(sentinel, controller, status),
                 onCommit: batch => {
                     if (batch?.length) {
-                        renderFollowList({ focusLatestBatch: true, smoothFocus: true });
+                        appendFollowScrollBatch();
                         return true;
                     }
                     sentinel.classList.remove('is-loading');
@@ -430,6 +430,64 @@
         return line;
     }
 
+    function createFollowMoment(itemRecord, indexInGroup, groupIndex) {
+        const scrollMode = config.homeFeedMode === 'scroll';
+        const moment = document.createElement('div');
+        moment.className = 'zh-moment';
+        if (groupIndex === 0 && indexInGroup === 0 && scrollMode) {
+            moment.classList.add('zh-feed-batch-anchor');
+        }
+        moment.appendChild(buildMomentActionLine(itemRecord));
+
+        const card = document.createElement('div');
+        card.className = 'zh-moment-card';
+        const title = document.createElement('div');
+        title.className = 'zh-moment-title';
+        title.textContent = itemRecord.title || '知乎内容';
+        card.appendChild(title);
+        if (itemRecord.snippet) {
+            const snippet = document.createElement('p');
+            snippet.className = 'zh-moment-snippet';
+            snippet.textContent = itemRecord.snippet;
+            card.appendChild(snippet);
+        }
+        moment.appendChild(card);
+        moment.addEventListener('click', () => {
+            _followState.listScrollY = window.scrollY;
+            renderFollowItem(indexInGroup, groupIndex);
+        });
+        return moment;
+    }
+
+    // 滚动加载下一批时只增量追加，不清空重建列表、不改滚动位置。
+    function appendFollowScrollBatch() {
+        const wrapper = document.getElementById('immersive-wrapper');
+        const timeline = wrapper?.querySelector('.zh-follow-timeline');
+        if (!timeline) return false;
+        const groups = normalizeFollowGroups(_followState.groups);
+        const groupIndex = groups.length - 1;
+        const group = groups[groupIndex] || [];
+        if (!group.length) return false;
+
+        if (groupIndex > 0) {
+            const divider = document.createElement('div');
+            divider.className = 'zh-feed-batch-divider zh-feed-batch-anchor';
+            const createdTimestamp = Number(group[0]?.createdTime);
+            const batchDate = Number.isFinite(createdTimestamp) && createdTimestamp > 0
+                ? new Date(createdTimestamp > 1e12 ? createdTimestamp : createdTimestamp * 1000).toLocaleDateString()
+                : '继续浏览';
+            divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · ${batchDate}</span>`;
+            timeline.appendChild(divider);
+        }
+        group.forEach((itemRecord, indexInGroup) => {
+            timeline.appendChild(createFollowMoment(itemRecord, indexInGroup, groupIndex));
+        });
+        const counter = wrapper.querySelector('.zh-home-scroll-count');
+        if (counter) counter.textContent = `已加载 ${syncFollowItemsFromGroups().length} 条`;
+        setupImageToggles();
+        return true;
+    }
+
     function renderFollowList(options = {}) {
         const wrapper = document.getElementById('immersive-wrapper');
         if (!wrapper) return;
@@ -476,31 +534,7 @@
                 divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · ${batchDate}</span>`;
                 timeline.appendChild(divider);
             }
-            const moment = document.createElement('div');
-            moment.className = 'zh-moment';
-            if (groupIndex === 0 && indexInGroup === 0 && scrollMode) {
-                moment.classList.add('zh-feed-batch-anchor');
-            }
-            moment.appendChild(buildMomentActionLine(itemRecord));
-
-            const card = document.createElement('div');
-            card.className = 'zh-moment-card';
-            const title = document.createElement('div');
-            title.className = 'zh-moment-title';
-            title.textContent = itemRecord.title || '知乎内容';
-            card.appendChild(title);
-            if (itemRecord.snippet) {
-                const snippet = document.createElement('p');
-                snippet.className = 'zh-moment-snippet';
-                snippet.textContent = itemRecord.snippet;
-                card.appendChild(snippet);
-            }
-            moment.appendChild(card);
-            moment.addEventListener('click', () => {
-                _followState.listScrollY = window.scrollY;
-                renderFollowItem(indexInGroup, groupIndex);
-            });
-            timeline.appendChild(moment);
+            timeline.appendChild(createFollowMoment(itemRecord, indexInGroup, groupIndex));
         });
         wrapper.appendChild(timeline);
         const activateScrollRefresh = prepareFollowScrollRefresh(wrapper);

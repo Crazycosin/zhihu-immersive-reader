@@ -87,8 +87,8 @@ const STYLE_CSS = `
     .zh-home-nav-indicator { font-size: 13px; color: var(--zh-text); opacity: 0.6; padding: 0 4px; white-space: nowrap; }
     .zh-home-layout-btn { margin-left: auto; }
     .zh-home-scroll-count { min-height: 32px; display: inline-flex; align-items: center; }
-    html.zh-feed-scroll-snap { scroll-snap-type: y proximity; scroll-padding-top: 12px; }
-    .zh-feed-batch-anchor { scroll-snap-align: start; scroll-snap-stop: normal; }
+    /* 关闭浏览器滚动锚定与吸附：整列重渲染后由脚本显式定位，避免加载后回弹 */
+    #immersive-wrapper { overflow-anchor: none; }
     .zh-feed-load-gate { --zh-feed-pull-ratio: 0; --zh-feed-progress-angle: 0deg; height: 0; margin: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--zh-text); opacity: .62; font-size: 12px; line-height: 1.4; transition: height .24s cubic-bezier(.2,.75,.25,1), opacity .18s ease; }
     .zh-feed-load-gate.is-pulling, .zh-feed-load-gate.is-loading, .zh-feed-load-gate.is-error { margin-top: 8px; }
     .zh-feed-load-indicator { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; color: var(--zh-accent); }
@@ -102,7 +102,7 @@ const STYLE_CSS = `
     .zh-feed-load-gate.is-error { opacity: .68; }
     .zh-feed-load-gate.is-exhausted { height: auto !important; min-height: 42px; margin-top: 12px; opacity: .5; }
     @keyframes zh-feed-load-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { html.zh-feed-scroll-snap { scroll-snap-type: none; } .zh-feed-load-gate, .zh-feed-load-ring { transition: none; } .zh-feed-load-gate.is-loading .zh-feed-load-ring { animation-duration: 1.2s; } #immersive-wrapper { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .zh-feed-load-gate, .zh-feed-load-ring { transition: none; } .zh-feed-load-gate.is-loading .zh-feed-load-ring { animation-duration: 1.2s; } #immersive-wrapper { animation: none; } }
     .zh-toread-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 6px; margin-left: auto; }
     .zh-toread-btn svg { fill: none; stroke: currentColor; stroke-width: 2; width: 16px; height: 16px; }
     .zh-toread-btn.zh-btn-active svg { fill: currentColor; }
@@ -290,6 +290,31 @@ const STYLE_CSS = `
     body:has(#immersive-wrapper) .Modal-wrapper .Comments-container .InputLike,
     body:has(#immersive-wrapper) .Modal-wrapper .Comments-container [contenteditable="true"] { color: var(--zh-text) !important; background-color: var(--zh-quote) !important; border-color: var(--zh-border) !important; }
     body:has(#immersive-wrapper) .Modal-wrapper .Comments-container img { background-color: transparent !important; }
+    /* 知乎原生弹窗通用主题化（评论回复抽屉 / 各类 Modal）：
+       由 JS 动态给弹窗容器打 data-zh-themed-modal 标记，避免依赖知乎易变的 class 名。
+       变量取自 documentElement，自动跟随当前选择的主题。 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] { background-color: var(--zh-paper) !important; color: var(--zh-text) !important; border-color: var(--zh-border) !important; }
+    /* 只把弹窗内「原生白色实心底」的区块换成主题纸色：
+       由 JS 按计算样式识别后打 data-zh-themed-surface 标记。
+       不能用后代通配刷背景——会把半透明遮罩层刷成不透明色板盖住正文。 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] [data-zh-themed-surface] { background-color: var(--zh-paper) !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] :where(div, p, span, li, h1, h2, h3, h4, h5, section, header, footer, time, label, button, a, small) { color: var(--zh-text) !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] a,
+    body:has(#immersive-wrapper) [data-zh-themed-modal] a :where(span, div) { color: var(--zh-accent) !important; }
+    /* 回复输入框：纸色底 + 主题强调色 2px 边框，与浅色背景明显区分。
+       用 :is（而非 :where）保证优先级压过知乎原生样式。 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] :is([contenteditable="true"], textarea, input[type="text"]) { color: var(--zh-text) !important; background-color: var(--zh-paper) !important; border: 2px solid var(--zh-accent) !important; border-radius: 6px !important; padding: 8px 12px !important; }
+    /* 输入框外层容器保持透明，避免出现双层色块 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] .InputLike { color: var(--zh-text) !important; background-color: transparent !important; border-color: transparent !important; }
+    /* 图标/文字按钮（点赞、回复、更多）保持透明，只统一文字色 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button { background-color: transparent !important; color: var(--zh-meta) !important; border-color: transparent !important; }
+    /* 仅启用的主操作按钮（发布/提交）用主题实心色 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button[class*="Button--primary"]:not(:disabled),
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button[class*="Button--blue"]:not(:disabled) { background-color: var(--zh-accent) !important; color: var(--zh-paper) !important; border-color: var(--zh-accent) !important; border-radius: 6px !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button:disabled { background-color: transparent !important; color: var(--zh-meta) !important; opacity: 0.55 !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] img { background-color: transparent !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] ::-webkit-scrollbar-thumb { background-color: var(--zh-border) !important; border-radius: 6px !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] ::-webkit-scrollbar-track { background-color: transparent !important; }
     #immersive-wrapper .zh-space-hidden { display: none !important; }
     /* Action bar 按钮 */
     .zh-api-action-bar { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; align-items: center !important; margin-top: 20px !important; padding-top: 14px !important; border-top: 1px dashed var(--zh-border) !important; }

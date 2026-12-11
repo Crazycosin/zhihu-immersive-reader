@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         沉浸式知乎_让知乎成为你深度阅读、外语学习、认知提升的工具
 // @namespace    https://github.com/connectedGraph
-// @version      5.1.7
+// @version      5.2.0
 // @description  让知乎成为你深度阅读、外语学习、认知提升的工具
 // @author       Rap
 // @homepageURL  https://github.com/connectedGraph/zhihu-immersive-reader
@@ -238,7 +238,8 @@ const ICONS = {
     regenerate: `<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.45 10.93.75.75 0 0 0-1.39-.56A6.5 6.5 0 1 1 12 5.5c1.8 0 3.43.73 4.61 1.91L14.75 9.25H20V4l-2.35 2.35z"/></svg>`,
     speak: `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>`,
     speakStop: `<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/><path d="M19.5 4.5L18 6l4.5 6-4.5 6 1.5 1.5L24 12z" fill="currentColor" opacity="0.7"/></svg>`,
-    toread: `<svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`
+    toread: `<svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+    screenshot: `<svg viewBox="0 0 24 24"><path d="M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3l-9.5-9.5L9.64 7.64zM6 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm0 12c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm6-7.5c-.28 0-.5-.22-.5-.5s.22-.5.5-.5.5.22.5.5-.22.5-.5.5z"/></svg>`
 };
 
 
@@ -334,8 +335,8 @@ const STYLE_CSS = `
     .zh-home-nav-indicator { font-size: 13px; color: var(--zh-text); opacity: 0.6; padding: 0 4px; white-space: nowrap; }
     .zh-home-layout-btn { margin-left: auto; }
     .zh-home-scroll-count { min-height: 32px; display: inline-flex; align-items: center; }
-    html.zh-feed-scroll-snap { scroll-snap-type: y proximity; scroll-padding-top: 12px; }
-    .zh-feed-batch-anchor { scroll-snap-align: start; scroll-snap-stop: normal; }
+    /* 关闭浏览器滚动锚定与吸附：整列重渲染后由脚本显式定位，避免加载后回弹 */
+    #immersive-wrapper { overflow-anchor: none; }
     .zh-feed-load-gate { --zh-feed-pull-ratio: 0; --zh-feed-progress-angle: 0deg; height: 0; margin: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--zh-text); opacity: .62; font-size: 12px; line-height: 1.4; transition: height .24s cubic-bezier(.2,.75,.25,1), opacity .18s ease; }
     .zh-feed-load-gate.is-pulling, .zh-feed-load-gate.is-loading, .zh-feed-load-gate.is-error { margin-top: 8px; }
     .zh-feed-load-indicator { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; color: var(--zh-accent); }
@@ -349,7 +350,7 @@ const STYLE_CSS = `
     .zh-feed-load-gate.is-error { opacity: .68; }
     .zh-feed-load-gate.is-exhausted { height: auto !important; min-height: 42px; margin-top: 12px; opacity: .5; }
     @keyframes zh-feed-load-spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { html.zh-feed-scroll-snap { scroll-snap-type: none; } .zh-feed-load-gate, .zh-feed-load-ring { transition: none; } .zh-feed-load-gate.is-loading .zh-feed-load-ring { animation-duration: 1.2s; } #immersive-wrapper { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .zh-feed-load-gate, .zh-feed-load-ring { transition: none; } .zh-feed-load-gate.is-loading .zh-feed-load-ring { animation-duration: 1.2s; } #immersive-wrapper { animation: none; } }
     .zh-toread-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 6px; margin-left: auto; }
     .zh-toread-btn svg { fill: none; stroke: currentColor; stroke-width: 2; width: 16px; height: 16px; }
     .zh-toread-btn.zh-btn-active svg { fill: currentColor; }
@@ -537,6 +538,31 @@ const STYLE_CSS = `
     body:has(#immersive-wrapper) .Modal-wrapper .Comments-container .InputLike,
     body:has(#immersive-wrapper) .Modal-wrapper .Comments-container [contenteditable="true"] { color: var(--zh-text) !important; background-color: var(--zh-quote) !important; border-color: var(--zh-border) !important; }
     body:has(#immersive-wrapper) .Modal-wrapper .Comments-container img { background-color: transparent !important; }
+    /* 知乎原生弹窗通用主题化（评论回复抽屉 / 各类 Modal）：
+       由 JS 动态给弹窗容器打 data-zh-themed-modal 标记，避免依赖知乎易变的 class 名。
+       变量取自 documentElement，自动跟随当前选择的主题。 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] { background-color: var(--zh-paper) !important; color: var(--zh-text) !important; border-color: var(--zh-border) !important; }
+    /* 只把弹窗内「原生白色实心底」的区块换成主题纸色：
+       由 JS 按计算样式识别后打 data-zh-themed-surface 标记。
+       不能用后代通配刷背景——会把半透明遮罩层刷成不透明色板盖住正文。 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] [data-zh-themed-surface] { background-color: var(--zh-paper) !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] :where(div, p, span, li, h1, h2, h3, h4, h5, section, header, footer, time, label, button, a, small) { color: var(--zh-text) !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] a,
+    body:has(#immersive-wrapper) [data-zh-themed-modal] a :where(span, div) { color: var(--zh-accent) !important; }
+    /* 回复输入框：纸色底 + 主题强调色 2px 边框，与浅色背景明显区分。
+       用 :is（而非 :where）保证优先级压过知乎原生样式。 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] :is([contenteditable="true"], textarea, input[type="text"]) { color: var(--zh-text) !important; background-color: var(--zh-paper) !important; border: 2px solid var(--zh-accent) !important; border-radius: 6px !important; padding: 8px 12px !important; }
+    /* 输入框外层容器保持透明，避免出现双层色块 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] .InputLike { color: var(--zh-text) !important; background-color: transparent !important; border-color: transparent !important; }
+    /* 图标/文字按钮（点赞、回复、更多）保持透明，只统一文字色 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button { background-color: transparent !important; color: var(--zh-meta) !important; border-color: transparent !important; }
+    /* 仅启用的主操作按钮（发布/提交）用主题实心色 */
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button[class*="Button--primary"]:not(:disabled),
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button[class*="Button--blue"]:not(:disabled) { background-color: var(--zh-accent) !important; color: var(--zh-paper) !important; border-color: var(--zh-accent) !important; border-radius: 6px !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] button:disabled { background-color: transparent !important; color: var(--zh-meta) !important; opacity: 0.55 !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] img { background-color: transparent !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] ::-webkit-scrollbar-thumb { background-color: var(--zh-border) !important; border-radius: 6px !important; }
+    body:has(#immersive-wrapper) [data-zh-themed-modal] ::-webkit-scrollbar-track { background-color: transparent !important; }
     #immersive-wrapper .zh-space-hidden { display: none !important; }
     /* Action bar 按钮 */
     .zh-api-action-bar { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; align-items: center !important; margin-top: 20px !important; padding-top: 14px !important; border-top: 1px dashed var(--zh-border) !important; }
@@ -1356,6 +1382,7 @@ const HELP_MODAL_HTML = `
             <li><strong>划词右键</strong>：选中文字后右键，可进行 AI 划词解析，也可把原文、译文、上下文和 AI 批注加入表达本。</li>
             <li><strong>阅读笔记图标</strong>：为当前文章或回答生成短报告，记录 archetype、oneliner、impression、depth、relevance 和标签；报告可保存、复看、导出。</li>
             <li><strong>分享图标</strong>：导出当前文章或回答的纯净分享稿，支持 HTML、SVG、PNG 和 WebP 长图。PNG/WebP 为稳定下载会忽略正文图片，并在导出结果中标注。</li>
+            <li><strong>剪刀图标</strong>：截图，把当前文章或回答按当前主题一键渲染为 PNG 长图下载（含正文图片）。仅文章/回答正文页可用。</li>
         </ul>
 
         <h3 style="margin:0 0 8px; color:var(--zh-accent);">首页与 Wiki</h3>
@@ -5904,8 +5931,36 @@ archetype, oneliner, impression, depth, relevance, tags。`;
                     stats.replaced++;
                 }
             });
+            sanitizeShareExternalReferences(root);
         }
         return stats;
+    }
+
+    // Canvas 只要遇到一个未内联的外链资源就会污染，连 CSS 里的 url(...) 也算。
+    // 严格模式下把残留外链全部清掉，data:/blob:/锚点引用保留。
+    function sanitizeShareExternalReferences(root) {
+        const isSafeUrl = value => /^(data:|blob:|#|$)/i.test(String(value || '').trim());
+        const sanitizeCss = css => String(css || '')
+            .replace(/@import[^;]+;/gi, '')
+            .replace(/url\(\s*(['"]?)([^)]*?)\1\s*\)/gi, (match, quote, url) => isSafeUrl(url) ? match : 'none');
+
+        root.querySelectorAll('style').forEach(el => {
+            const cleaned = sanitizeCss(el.textContent);
+            if (cleaned !== el.textContent) el.textContent = cleaned;
+        });
+        root.querySelectorAll('link, base').forEach(el => el.remove());
+        const attrs = ['src', 'href', 'xlink:href', 'poster', 'background', 'srcset', 'data-src', 'data-original', 'data-srcset'];
+        root.querySelectorAll('*').forEach(el => {
+            const style = el.getAttribute('style');
+            if (style) {
+                const cleaned = sanitizeCss(style);
+                if (cleaned !== style) el.setAttribute('style', cleaned);
+            }
+            attrs.forEach(attr => {
+                const value = el.getAttribute(attr);
+                if (value && !isSafeUrl(value)) el.removeAttribute(attr);
+            });
+        });
     }
 
     function stripShareImagesForPng(root) {
@@ -5961,6 +6016,7 @@ archetype, oneliner, impression, depth, relevance, tags。`;
         let imageRemovedCount = 0;
         if (options.stripImages) {
             const stripStats = stripShareImagesForPng(page);
+            sanitizeShareExternalReferences(page);
             imageRemovedCount = stripStats.removed || 0;
             if (imageRemovedCount > 0) {
                 const note = document.createElement('div');
@@ -5971,7 +6027,8 @@ archetype, oneliner, impression, depth, relevance, tags。`;
                 else page.appendChild(note);
             }
         } else if (options.inlineImages) {
-            const imageStats = await inlineShareImages(page, { strict: false });
+            // 截图/位图导出必须严格内联：任何漏网的外链图片或 CSS url() 都会污染 Canvas。
+            const imageStats = await inlineShareImages(page, { strict: true });
             imageFallbackCount = imageStats?.replaced || 0;
         }
         const width = 900;
@@ -5989,7 +6046,10 @@ archetype, oneliner, impression, depth, relevance, tags。`;
         const style = document.createElement('style');
         style.textContent = getZeroLossShareCSS();
         root.appendChild(style);
-        root.appendChild(pageNode.cloneNode(true));
+        const clone = pageNode.cloneNode(true);
+        // 即便图片已转成 data:，也显式声明 CORS 模式，减少浏览器把 SVG 内图片当作跨域资源的概率。
+        clone.querySelectorAll?.('img').forEach(img => img.setAttribute('crossorigin', 'anonymous'));
+        root.appendChild(clone);
         return new XMLSerializer().serializeToString(root);
     }
 
@@ -6096,6 +6156,66 @@ ${page.xhtml}
         } catch (err) {
             removeCollectOverlay();
             alert(`零损分享失败：${err.message}`);
+        }
+    }
+
+    // 一键截图：优先导出 PNG 长图；若浏览器禁止 SVG foreignObject 转位图，
+    // 自动降级为 SVG 长图（图片以 data: 内嵌，完整保留），不再弹出失败提示。
+    async function runScreenshot() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        let content = null;
+
+        try {
+            showCollectOverlay('正在生成截图...');
+            content = getZeroLossShareContent();
+            const titlePart = sanitizeShareFilename(content.title || content.sourceType) || '知乎内容';
+            const pngName = `截图-${titlePart}-${stamp}.png`;
+            const svgName = `截图-${titlePart}-${stamp}.svg`;
+
+            // 第一版：严格内联所有图片，尽量导出真正的 PNG。
+            const richPage = await renderZeroLossSharePage(content.node, {
+                inlineImages: true,
+                format: 'png'
+            });
+            let activePage = richPage;
+            let blob = null;
+
+            try {
+                blob = await renderSvgToImageBlob(
+                    buildZeroLossShareSVG(richPage), richPage.width, richPage.height, 'image/png'
+                );
+            } catch (pngErr) {
+                // 第二版：极少数浏览器连 foreignObject 转位图都禁止，先试无图版 PNG。
+                try {
+                    showCollectOverlay('PNG 转换受限，正在尝试稳定模式...');
+                    activePage = await renderZeroLossSharePage(content.node, {
+                        stripImages: true,
+                        format: 'png'
+                    });
+                    blob = await renderSvgToImageBlob(
+                        buildZeroLossShareSVG(activePage), activePage.width, activePage.height, 'image/png'
+                    );
+                } catch (fallbackErr) {
+                    // 最终兜底：直接给 SVG，图片仍是内嵌 data:，不经过 Canvas。
+                    downloadTextFile(svgName, buildZeroLossShareSVG(richPage), 'image/svg+xml;charset=utf-8');
+                    const imageTip = richPage.imageFallbackCount ? `（${richPage.imageFallbackCount} 张图片已占位）` : '';
+                    showCollectOverlay(`浏览器禁止 PNG 导出，已自动改用 SVG 长图：${svgName}${imageTip}`);
+                    setTimeout(removeCollectOverlay, 2600);
+                    return;
+                }
+            }
+
+            downloadBlobFile(pngName, blob);
+            const imageTip = activePage.imageRemovedCount
+                ? `（已忽略 ${activePage.imageRemovedCount} 张图片）`
+                : (activePage.imageFallbackCount ? `（${activePage.imageFallbackCount} 张图片已占位）` : '');
+            showCollectOverlay(`截图已保存：${pngName}${imageTip}`);
+            setTimeout(removeCollectOverlay, 1600);
+        } catch (err) {
+            removeCollectOverlay();
+            alert(`截图失败：${err.message || String(err)}`);
         }
     }
 
@@ -7415,8 +7535,7 @@ ${page.xhtml}
 // 模块: feed-scroll.js
 // ═══════════════════════════════════════════════════════════
     const FEED_PREFETCH_GROUP_COUNT = 3;
-    const FEED_LOAD_MIN_DELAY = 400;
-    const FEED_LOAD_MAX_DELAY = 700;
+    const FEED_RETRY_COOLDOWN_MS = 900;
     let _feedScrollController = null;
 
     function createFeedPrefetchManager(options) {
@@ -7547,41 +7666,18 @@ ${page.xhtml}
         sentinel.appendChild(indicator);
         sentinel.appendChild(status);
 
+        // 滚动加载改为「接近底部自动加载」，不再劫持滚轮做拉力计量。
+        // 旧实现：每次 wheel/touchmove 都 preventDefault + rAF 强制 scrollTo 到底部，
+        // 且 260ms 不继续滚就把进度清零，表现为回弹、必须快速连滚几次才触发。
         const controller = {
             destroyed: false,
             loading: false,
-            distance: 0,
-            threshold: Math.max(1, Math.round((window.innerHeight || document.documentElement.clientHeight || 720) * 0.5)),
-            releaseTimer: null,
-            lastTouchY: null,
+            userIntent: false,
+            retryAfter: 0,
+            observer: null,
             requestAdvance: null,
             retry: null,
             destroy: null
-        };
-
-        const gateIsVisible = () => {
-            const rect = sentinel.getBoundingClientRect();
-            const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-            return rect.top <= viewportHeight + 4 && rect.bottom >= viewportHeight - 150;
-        };
-
-        const pinGateToViewport = () => {
-            requestAnimationFrame(() => {
-                if (controller.destroyed || (!sentinel.classList.contains('is-pulling') && !controller.loading)) return;
-                const height = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
-                window.scrollTo(0, Math.max(0, height - (window.innerHeight || 0)));
-            });
-        };
-
-        const clearReleaseTimer = () => {
-            if (controller.releaseTimer === null) return;
-            clearTimeout(controller.releaseTimer);
-            controller.releaseTimer = null;
-        };
-
-        const enableScrollSnap = () => {
-            if (controller.destroyed) return;
-            document.documentElement.classList.add('zh-feed-scroll-snap');
         };
 
         const setPullRatio = ratio => {
@@ -7594,112 +7690,79 @@ ${page.xhtml}
             progressValue.textContent = `${percent}%`;
         };
 
-        const resetGate = () => {
-            if (controller.loading || controller.destroyed) return;
-            clearReleaseTimer();
-            controller.distance = 0;
-            setPullRatio(0);
-            sentinel.classList.remove('is-pulling', 'is-error');
-            sentinel.setAttribute('aria-busy', 'false');
-            status.textContent = '';
-        };
-
-        const scheduleRelease = () => {
-            clearReleaseTimer();
-            controller.releaseTimer = setTimeout(resetGate, 260);
-        };
-
         const requestAdvance = async () => {
             if (controller.destroyed || controller.loading || !sentinel.isConnected) return;
-            clearReleaseTimer();
+            if (Date.now() < controller.retryAfter) return;
+            if (typeof hasNext === 'function' && !hasNext()) {
+                void onCommit([], controller, status);
+                return;
+            }
+            // 消费本次「用户主动下滑」意图：加载完成后必须再次由用户触发，
+            // 防止重建控制器 / 惯性滚动导致无人干预的连锁加载。
+            controller.userIntent = false;
             controller.loading = true;
-            sentinel.classList.remove('is-pulling', 'is-error');
+            sentinel.classList.remove('is-error');
             sentinel.classList.add('is-loading');
             setPullRatio(1);
             sentinel.setAttribute('aria-busy', 'true');
             progressValue.textContent = '...';
             status.textContent = labels.loading || '正在准备下一组...';
-            pinGateToViewport();
-
-            const simulatedDelay = FEED_LOAD_MIN_DELAY
-                + Math.round(Math.random() * (FEED_LOAD_MAX_DELAY - FEED_LOAD_MIN_DELAY));
             try {
-                const [result] = await Promise.all([
-                    onLoadNext(controller, status),
-                    new Promise(resolve => setTimeout(resolve, simulatedDelay))
-                ]);
+                // 直接等待数据就绪，不再加 400~700ms 的人为延迟。
+                const result = await onLoadNext(controller, status);
                 if (controller.destroyed) return;
                 await onCommit(result, controller, status);
+                // 增量追加不会重建加载门，这里手动复位视觉状态并释放锁。
+                controller.loading = false;
+                if (!controller.destroyed) {
+                    sentinel.classList.remove('is-loading');
+                    setPullRatio(0);
+                    sentinel.setAttribute('aria-busy', 'false');
+                    status.textContent = '';
+                }
             } catch (error) {
                 if (controller.destroyed) return;
                 controller.loading = false;
-                controller.distance = 0;
+                controller.retryAfter = Date.now() + FEED_RETRY_COOLDOWN_MS;
                 sentinel.classList.remove('is-loading');
                 sentinel.classList.add('is-error');
                 setPullRatio(0.72);
                 sentinel.setAttribute('aria-busy', 'false');
                 status.textContent = labels.error || '网络未跟上，继续向下滚动重试';
-                scheduleRelease();
             }
         };
 
-        const recordPull = delta => {
-            if (controller.destroyed || controller.loading || !Number.isFinite(delta) || delta <= 0) return;
-            if (typeof hasNext === 'function' && !hasNext()) {
-                void onCommit([], controller, status);
-                return;
-            }
-            controller.distance = Math.min(controller.threshold, controller.distance + delta);
-            const ratio = controller.distance / controller.threshold;
-            sentinel.classList.remove('is-error');
-            sentinel.classList.add('is-pulling');
-            setPullRatio(ratio);
-            status.textContent = ratio >= 0.72
-                ? (labels.release || '再滚动一点即可切换')
-                : (labels.pull || '继续向下滚动');
-            pinGateToViewport();
-            scheduleRelease();
-            if (ratio >= 1) void requestAdvance();
+        // 只有加载门真正接近视口底部时才允许触发。
+        // 之前用 1.5 屏的宽范围，加载后重新定位到新批次开头时 sentinel 仍在范围内，
+        // 新控制器一挂载就再次触发，造成「一直加载」。
+        const gateIsVisible = () => {
+            const rect = sentinel.getBoundingClientRect();
+            const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+            return rect.top <= viewportHeight + 80 && rect.bottom >= viewportHeight - 120;
         };
 
+        const maybeAdvance = () => {
+            if (controller.destroyed || controller.loading || !controller.userIntent || !gateIsVisible()) return;
+            void requestAdvance();
+        };
+
+        // 所有监听都是 passive：不再阻止浏览器默认滚动，彻底消除回弹/卡顿。
+        // scroll 只负责检查位置，不授予「用户意图」——否则加载后的程序性 scrollTo
+        // 也会把它点亮，从而连锁加载；意图只由真实输入事件授予。
+        const onScroll = () => maybeAdvance();
         const onWheel = event => {
-            if (controller.destroyed || controller.loading) return;
-            if (event.deltaY !== 0) enableScrollSnap();
-            if (event.deltaY < 0) {
-                resetGate();
-                return;
+            if (event.deltaY <= 0) return;
+            controller.userIntent = true;
+            maybeAdvance();
+        };
+        const onTouchStart = () => { controller.userIntent = true; };
+        const onTouchMove = () => maybeAdvance();
+        const onPointerDown = () => { controller.userIntent = true; };
+        const onKeyDown = event => {
+            if (['PageDown', 'End', 'ArrowDown', ' '].includes(event.key)) {
+                controller.userIntent = true;
+                maybeAdvance();
             }
-            if (event.deltaY <= 0 || !gateIsVisible()) return;
-            event.preventDefault();
-            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? (window.innerHeight || 1) : 1;
-            recordPull(event.deltaY * unit);
-        };
-
-        const onTouchStart = event => {
-            controller.lastTouchY = event.touches[0]?.clientY ?? null;
-        };
-
-        const onTouchMove = event => {
-            const touchY = event.touches[0]?.clientY;
-            if (!Number.isFinite(touchY) || !Number.isFinite(controller.lastTouchY)) return;
-            const delta = controller.lastTouchY - touchY;
-            controller.lastTouchY = touchY;
-            if (delta !== 0) enableScrollSnap();
-            if (delta < 0) {
-                resetGate();
-                return;
-            }
-            if (delta <= 0 || !gateIsVisible()) return;
-            event.preventDefault();
-            recordPull(delta);
-        };
-
-        const onResize = () => {
-            const previousThreshold = controller.threshold;
-            controller.threshold = Math.max(1, Math.round((window.innerHeight || document.documentElement.clientHeight || 720) * 0.5));
-            if (!controller.distance || controller.loading) return;
-            controller.distance = Math.min(controller.threshold, controller.distance * controller.threshold / previousThreshold);
-            setPullRatio(controller.distance / controller.threshold);
         };
 
         controller.requestAdvance = requestAdvance;
@@ -7707,11 +7770,13 @@ ${page.xhtml}
         controller.destroy = () => {
             if (controller.destroyed) return;
             controller.destroyed = true;
-            clearReleaseTimer();
+            controller.observer?.disconnect();
+            window.removeEventListener('scroll', onScroll);
             window.removeEventListener('wheel', onWheel);
             window.removeEventListener('touchstart', onTouchStart);
             window.removeEventListener('touchmove', onTouchMove);
-            window.removeEventListener('resize', onResize);
+            window.removeEventListener('pointerdown', onPointerDown);
+            window.removeEventListener('keydown', onKeyDown);
             document.documentElement.classList.remove('zh-feed-scroll-snap');
             sentinel.classList.remove('is-pulling', 'is-loading', 'is-error');
             sentinel.style.removeProperty('--zh-feed-pull-ratio');
@@ -7719,10 +7784,18 @@ ${page.xhtml}
             sentinel.style.removeProperty('height');
         };
 
-        window.addEventListener('wheel', onWheel, { passive: false });
+        if (typeof IntersectionObserver === 'function') {
+            controller.observer = new IntersectionObserver(entries => {
+                if (entries.some(entry => entry.isIntersecting)) maybeAdvance();
+            }, { rootMargin: '0px 0px 15% 0px' });
+            controller.observer.observe(sentinel);
+        }
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('wheel', onWheel, { passive: true });
         window.addEventListener('touchstart', onTouchStart, { passive: true });
-        window.addEventListener('touchmove', onTouchMove, { passive: false });
-        window.addEventListener('resize', onResize, { passive: true });
+        window.addEventListener('touchmove', onTouchMove, { passive: true });
+        window.addEventListener('pointerdown', onPointerDown, { passive: true });
+        window.addEventListener('keydown', onKeyDown, { passive: true });
         _feedScrollController = controller;
         return controller;
     }
@@ -8405,7 +8478,7 @@ ${page.xhtml}
                 onLoadNext: (controller, status) => refreshHomeAfterScroll(sentinel, controller, status),
                 onCommit: batch => {
                     if (batch?.length) {
-                        renderHomeList({ focusLatestBatch: true, smoothFocus: true });
+                        appendHomeScrollBatch();
                         return true;
                     }
                     sentinel.classList.remove('is-loading');
@@ -8416,6 +8489,86 @@ ${page.xhtml}
                 }
             });
         };
+    }
+
+    function createHomeCard(itemRecord, indexInGroup, groupIndex) {
+        const card = document.createElement('div');
+        card.className = 'zh-home-card';
+        if (groupIndex === 0 && indexInGroup === 0 && getHomeFeedMode() === 'scroll') {
+            card.classList.add('zh-feed-batch-anchor');
+        }
+
+        const title = document.createElement('div');
+        title.className = 'zh-home-card-title';
+        title.textContent = itemRecord.title || '知乎推荐内容';
+
+        const meta = document.createElement('div');
+        meta.className = 'zh-home-card-meta';
+        if (itemRecord.authorAvatar) {
+            const avatar = document.createElement('img');
+            avatar.src = itemRecord.authorAvatar;
+            avatar.alt = '';
+            meta.appendChild(avatar);
+        }
+        const metaText = document.createElement('span');
+        metaText.textContent = itemRecord.author || '未知作者';
+        meta.appendChild(metaText);
+        if (itemRecord.type) {
+            const typeTag = document.createElement('span');
+            typeTag.className = 'zh-home-card-type';
+            typeTag.textContent = itemRecord.type;
+            meta.appendChild(typeTag);
+        }
+
+        const snippet = document.createElement('p');
+        snippet.className = 'zh-home-card-snippet';
+        snippet.textContent = itemRecord.snippet || '';
+
+        card.appendChild(title);
+        card.appendChild(meta);
+        if (itemRecord.snippet) card.appendChild(snippet);
+        const stats = getHomeCardStats(itemRecord);
+        if (stats.length) {
+            const statsFooter = document.createElement('div');
+            statsFooter.className = 'zh-home-card-stats';
+            stats.forEach(value => {
+                const stat = document.createElement('span');
+                stat.textContent = value;
+                statsFooter.appendChild(stat);
+            });
+            card.appendChild(statsFooter);
+        }
+        card.addEventListener('click', () => {
+            _homeState.listScrollY = window.scrollY;
+            renderHomeItem(indexInGroup, groupIndex);
+        });
+        return card;
+    }
+
+    // 滚动加载下一批时只增量追加新卡片，不清空重建整个列表、不改滚动位置，
+    // 避免「闪烁 + 跳到新批次开头」。
+    function appendHomeScrollBatch() {
+        const wrapper = document.getElementById('immersive-wrapper');
+        const grid = wrapper?.querySelector('.zh-home-grid');
+        if (!grid) return false;
+        const groups = normalizeHomeGroups(_homeState.groups);
+        const groupIndex = groups.length - 1;
+        const group = groups[groupIndex] || [];
+        if (!group.length) return false;
+
+        if (groupIndex > 0) {
+            const divider = document.createElement('div');
+            divider.className = 'zh-feed-batch-divider zh-feed-batch-anchor';
+            divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · ${group.length} 条推荐</span>`;
+            grid.appendChild(divider);
+        }
+        group.forEach((itemRecord, indexInGroup) => {
+            grid.appendChild(createHomeCard(itemRecord, indexInGroup, groupIndex));
+        });
+        const counter = wrapper.querySelector('.zh-home-scroll-count');
+        if (counter) counter.textContent = `已加载 ${syncHomeItemsFromGroups().length} 条`;
+        setupImageToggles();
+        return true;
     }
 
     function renderHomeList(options = {}) {
@@ -8452,57 +8605,7 @@ ${page.xhtml}
                 divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · 6 条推荐</span>`;
                 grid.appendChild(divider);
             }
-            const card = document.createElement('div');
-            card.className = 'zh-home-card';
-            if (groupIndex === 0 && indexInGroup === 0 && getHomeFeedMode() === 'scroll') {
-                card.classList.add('zh-feed-batch-anchor');
-            }
-
-            const title = document.createElement('div');
-            title.className = 'zh-home-card-title';
-            title.textContent = itemRecord.title || '知乎推荐内容';
-
-            const meta = document.createElement('div');
-            meta.className = 'zh-home-card-meta';
-            if (itemRecord.authorAvatar) {
-                const avatar = document.createElement('img');
-                avatar.src = itemRecord.authorAvatar;
-                avatar.alt = '';
-                meta.appendChild(avatar);
-            }
-            const metaText = document.createElement('span');
-            metaText.textContent = itemRecord.author || '未知作者';
-            meta.appendChild(metaText);
-            if (itemRecord.type) {
-                const typeTag = document.createElement('span');
-                typeTag.className = 'zh-home-card-type';
-                typeTag.textContent = itemRecord.type;
-                meta.appendChild(typeTag);
-            }
-
-            const snippet = document.createElement('p');
-            snippet.className = 'zh-home-card-snippet';
-            snippet.textContent = itemRecord.snippet || '';
-
-            card.appendChild(title);
-            card.appendChild(meta);
-            if (itemRecord.snippet) card.appendChild(snippet);
-            const stats = getHomeCardStats(itemRecord);
-            if (stats.length) {
-                const statsFooter = document.createElement('div');
-                statsFooter.className = 'zh-home-card-stats';
-                stats.forEach(value => {
-                    const stat = document.createElement('span');
-                    stat.textContent = value;
-                    statsFooter.appendChild(stat);
-                });
-                card.appendChild(statsFooter);
-            }
-            card.addEventListener('click', () => {
-                _homeState.listScrollY = window.scrollY;
-                renderHomeItem(indexInGroup, groupIndex);
-            });
-            grid.appendChild(card);
+            grid.appendChild(createHomeCard(itemRecord, indexInGroup, groupIndex));
         });
         wrapper.appendChild(grid);
         const activateScrollRefresh = prepareHomeScrollRefresh(wrapper);
@@ -9216,7 +9319,7 @@ ${page.xhtml}
                 onLoadNext: (controller, status) => refreshFollowAfterScroll(sentinel, controller, status),
                 onCommit: batch => {
                     if (batch?.length) {
-                        renderFollowList({ focusLatestBatch: true, smoothFocus: true });
+                        appendFollowScrollBatch();
                         return true;
                     }
                     sentinel.classList.remove('is-loading');
@@ -9296,6 +9399,64 @@ ${page.xhtml}
         return line;
     }
 
+    function createFollowMoment(itemRecord, indexInGroup, groupIndex) {
+        const scrollMode = config.homeFeedMode === 'scroll';
+        const moment = document.createElement('div');
+        moment.className = 'zh-moment';
+        if (groupIndex === 0 && indexInGroup === 0 && scrollMode) {
+            moment.classList.add('zh-feed-batch-anchor');
+        }
+        moment.appendChild(buildMomentActionLine(itemRecord));
+
+        const card = document.createElement('div');
+        card.className = 'zh-moment-card';
+        const title = document.createElement('div');
+        title.className = 'zh-moment-title';
+        title.textContent = itemRecord.title || '知乎内容';
+        card.appendChild(title);
+        if (itemRecord.snippet) {
+            const snippet = document.createElement('p');
+            snippet.className = 'zh-moment-snippet';
+            snippet.textContent = itemRecord.snippet;
+            card.appendChild(snippet);
+        }
+        moment.appendChild(card);
+        moment.addEventListener('click', () => {
+            _followState.listScrollY = window.scrollY;
+            renderFollowItem(indexInGroup, groupIndex);
+        });
+        return moment;
+    }
+
+    // 滚动加载下一批时只增量追加，不清空重建列表、不改滚动位置。
+    function appendFollowScrollBatch() {
+        const wrapper = document.getElementById('immersive-wrapper');
+        const timeline = wrapper?.querySelector('.zh-follow-timeline');
+        if (!timeline) return false;
+        const groups = normalizeFollowGroups(_followState.groups);
+        const groupIndex = groups.length - 1;
+        const group = groups[groupIndex] || [];
+        if (!group.length) return false;
+
+        if (groupIndex > 0) {
+            const divider = document.createElement('div');
+            divider.className = 'zh-feed-batch-divider zh-feed-batch-anchor';
+            const createdTimestamp = Number(group[0]?.createdTime);
+            const batchDate = Number.isFinite(createdTimestamp) && createdTimestamp > 0
+                ? new Date(createdTimestamp > 1e12 ? createdTimestamp : createdTimestamp * 1000).toLocaleDateString()
+                : '继续浏览';
+            divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · ${batchDate}</span>`;
+            timeline.appendChild(divider);
+        }
+        group.forEach((itemRecord, indexInGroup) => {
+            timeline.appendChild(createFollowMoment(itemRecord, indexInGroup, groupIndex));
+        });
+        const counter = wrapper.querySelector('.zh-home-scroll-count');
+        if (counter) counter.textContent = `已加载 ${syncFollowItemsFromGroups().length} 条`;
+        setupImageToggles();
+        return true;
+    }
+
     function renderFollowList(options = {}) {
         const wrapper = document.getElementById('immersive-wrapper');
         if (!wrapper) return;
@@ -9342,31 +9503,7 @@ ${page.xhtml}
                 divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · ${batchDate}</span>`;
                 timeline.appendChild(divider);
             }
-            const moment = document.createElement('div');
-            moment.className = 'zh-moment';
-            if (groupIndex === 0 && indexInGroup === 0 && scrollMode) {
-                moment.classList.add('zh-feed-batch-anchor');
-            }
-            moment.appendChild(buildMomentActionLine(itemRecord));
-
-            const card = document.createElement('div');
-            card.className = 'zh-moment-card';
-            const title = document.createElement('div');
-            title.className = 'zh-moment-title';
-            title.textContent = itemRecord.title || '知乎内容';
-            card.appendChild(title);
-            if (itemRecord.snippet) {
-                const snippet = document.createElement('p');
-                snippet.className = 'zh-moment-snippet';
-                snippet.textContent = itemRecord.snippet;
-                card.appendChild(snippet);
-            }
-            moment.appendChild(card);
-            moment.addEventListener('click', () => {
-                _followState.listScrollY = window.scrollY;
-                renderFollowItem(indexInGroup, groupIndex);
-            });
-            timeline.appendChild(moment);
+            timeline.appendChild(createFollowMoment(itemRecord, indexInGroup, groupIndex));
         });
         wrapper.appendChild(timeline);
         const activateScrollRefresh = prepareFollowScrollRefresh(wrapper);
@@ -13548,6 +13685,23 @@ ${page.xhtml}
             }
         });
 
+        const screenshotBtn = document.createElement('button');
+        screenshotBtn.id = 'zh-screenshot-btn';
+        screenshotBtn.className = 'zh-square-btn';
+        screenshotBtn.title = '截图 (当前阅读内容导出为 PNG)';
+        screenshotBtn.innerHTML = ICONS.screenshot;
+        if (isHomePage() || isFollowPage()) {
+            screenshotBtn.classList.add('zh-btn-disabled');
+            screenshotBtn.title = '截图 (当前页面不可用)';
+        }
+        screenshotBtn.addEventListener('click', () => {
+            if (isHomePage() || isFollowPage()) {
+                showToast('截图目前仅支持文章正文或回答单篇阅读页哦~');
+            } else {
+                runScreenshot();
+            }
+        });
+
         const spaceBtn = document.createElement('button');
         spaceBtn.id = 'zh-space-btn';
         spaceBtn.className = 'zh-square-btn';
@@ -13583,6 +13737,7 @@ ${page.xhtml}
         toolsPanel.appendChild(translateBtn);
         toolsPanel.appendChild(radarBtn);
         toolsPanel.appendChild(shareBtn);
+        toolsPanel.appendChild(screenshotBtn);
         toolsPanel.appendChild(settingsBtn);
         toolsPanel.appendChild(helpBtn);
         toolsPanel.appendChild(githubBtn);
@@ -13697,6 +13852,10 @@ ${page.xhtml}
         if (_questionState.collecting || _homeState.collecting || _followState.collecting) return;
         if (window._isImmersive) exitImmersive();
         else enterImmersive();
+        // 通知弹窗主题化逻辑重新扫描（进入沉浸后可能存在已打开的原生弹窗）
+        setTimeout(() => {
+            try { window.dispatchEvent(new Event('zh-immersive-change')); } catch (e) {}
+        }, 60);
     };
 
 function enterImmersive() {
@@ -13966,6 +14125,187 @@ function enterImmersive() {
     });
 
 
+
+    // 让知乎原生评论/回复弹窗跟随当前沉浸主题。
+    // 这类弹窗挂在 body 下（#immersive-wrapper 之外），知乎各版本 class 名不一，
+    // 且常见做法是「先挂载隐藏容器，点击时再改 class/style」。
+    // 因此改为：识别可见浮层祖先 + 评论结构，并监听属性变化/点击后补扫。
+    const ZH_MODAL_CLASS_RE = /(Modal|Drawer|Dialog|Popup|Overlay|SideSheet|Popover)/;
+    const ZH_MODAL_ROLE_RE = /\b(dialog|modal|alertdialog)\b/;
+    const ZH_COMMENT_SELECTOR = '.Comments-container, .Comments-content, .CommentContent, [class*="CommentItem"], [class*="CommentList"], [class*="Comments-"]';
+
+    function isOutsideImmersive(el) {
+        return !!el && el.nodeType === 1
+            && el.id !== 'immersive-wrapper'
+            && !el.closest('#immersive-wrapper')
+            && !(el.id && el.id.indexOf('zh-') === 0)
+            && !el.closest('[id^="zh-"]');
+    }
+
+    function isVisibleElement(el) {
+        if (!isOutsideImmersive(el)) return false;
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+    }
+
+    function isBackdrop(el) {
+        const cls = (typeof el.className === 'string' ? el.className : '') || '';
+        return /backdrop|overlay|mask/i.test(cls) || el.getAttribute('role') === 'presentation';
+    }
+
+    function hasCommentUI(el) {
+        if (!isOutsideImmersive(el)) return false;
+        return !!(el.matches?.(ZH_COMMENT_SELECTOR) || el.querySelector?.(ZH_COMMENT_SELECTOR));
+    }
+
+    // 「浮层外壳」：可见、尺寸足够大、fixed/absolute，且带弹窗语义或高 z-index。
+    // 遮罩层单独排除，避免把背景刷成不透明纸色盖住正文。
+    function isFloatingShell(el) {
+        if (!isVisibleElement(el) || isBackdrop(el)) return false;
+        const style = window.getComputedStyle(el);
+        const positioned = style.position === 'fixed' || style.position === 'absolute';
+        if (!positioned) return false;
+        const zIndex = parseInt(style.zIndex || '0', 10);
+        const highStack = Number.isFinite(zIndex) && zIndex >= 10;
+        const cls = (typeof el.className === 'string' ? el.className : '') || '';
+        const role = el.getAttribute('role') || '';
+        const modalLike = ZH_MODAL_CLASS_RE.test(cls) || ZH_MODAL_ROLE_RE.test(role);
+        if (!modalLike && !highStack) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width >= 320 && rect.height >= 240;
+    }
+
+    function hasFloatingAncestor(el) {
+        let cur = el.parentElement;
+        while (cur && cur !== document.body) {
+            if (isFloatingShell(cur)) return true;
+            cur = cur.parentElement;
+        }
+        return false;
+    }
+
+    // 评论容器本身可能是普通文档流，只要它处在浮层祖先内且尺寸足够大，就按弹窗处理。
+    function isCommentPopup(el) {
+        if (!isVisibleElement(el) || !hasCommentUI(el)) return false;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 320 || rect.height < 240) return false;
+        // body 被锁滚动也是知乎弹窗打开的强信号，兜住「浮层祖先未命中」的版本。
+        return hasFloatingAncestor(el) || isFloatingShell(el) || document.body.style.overflow === 'hidden';
+    }
+
+    function isNativeModalCandidate(el) {
+        return isFloatingShell(el) || isCommentPopup(el);
+    }
+
+    // 判断是否为「白色实心背景」——只给这类区块换主题纸色。
+    // 半透明遮罩（rgba(0,0,0,.4) 等）、透明容器不会被命中，避免把遮罩刷成不透明色板盖住正文。
+    function isWhiteOpaqueBackground(color) {
+        if (typeof color !== 'string' || !color) return false;
+        const rgb = color.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)$/i);
+        if (!rgb) return false;
+        const r = Number(rgb[1]); const g = Number(rgb[2]); const b = Number(rgb[3]);
+        const a = rgb[4] === undefined ? 1 : Number(rgb[4]);
+        return a >= 0.95 && r >= 240 && g >= 240 && b >= 240;
+    }
+
+    function markWhiteSurfaces(root) {
+        if (!root) return;
+        const candidates = [root, ...Array.from(root.querySelectorAll('*'))];
+        candidates.forEach(el => {
+            try {
+                const style = window.getComputedStyle(el);
+                if (isWhiteOpaqueBackground(style.backgroundColor)) {
+                    el.setAttribute('data-zh-themed-surface', '1');
+                }
+            } catch (e) { /* 计算样式读取失败则跳过 */ }
+        });
+    }
+
+    function themeNativeModal(node) {
+        if (!node || node.nodeType !== 1) return;
+        const candidates = [];
+        const seen = new Set();
+        const addCandidate = el => {
+            if (!el || seen.has(el) || !isNativeModalCandidate(el)) return;
+            seen.add(el);
+            candidates.push(el);
+        };
+
+        // 从触发节点向上找外壳，再向下找评论区，取最外层作为主题化根。
+        let cur = node;
+        while (cur && cur !== document.body) {
+            addCandidate(cur);
+            cur = cur.parentElement;
+        }
+        node.querySelectorAll?.('*').forEach(addCandidate);
+
+        candidates.sort((a, b) => (a.contains(b) ? -1 : b.contains(a) ? 1 : 0));
+        const roots = [];
+        candidates.forEach(el => {
+            if (roots.some(root => root.contains(el))) return;
+            roots.push(el);
+        });
+        roots.forEach(el => {
+            if (!el.hasAttribute('data-zh-themed-modal')) el.setAttribute('data-zh-themed-modal', '1');
+            markWhiteSurfaces(el);
+        });
+    }
+
+    function scanNativeModals() {
+        if (!window._isImmersive) return;
+        document.body.querySelectorAll(
+            '[role="dialog"], [class*="Modal"], [class*="Drawer"], [class*="Dialog"], [class*="Popover"], [class*="SideSheet"], .Comments-container, [class*="CommentItem"]'
+        ).forEach(themeNativeModal);
+    }
+
+    let zhModalScanTimer = null;
+    function scheduleNativeModalScan(delay = 60) {
+        if (zhModalScanTimer) return;
+        zhModalScanTimer = setTimeout(() => {
+            zhModalScanTimer = null;
+            scanNativeModals();
+        }, delay);
+    }
+
+    const zhModalObserver = new MutationObserver(mutations => {
+        if (!window._isImmersive) return;
+        let needsScan = false;
+        for (const mutation of mutations) {
+            if (mutation.type === 'childList') {
+                mutation.addedNodes.forEach(node => {
+                    if (node.nodeType !== 1) return;
+                    themeNativeModal(node);
+                    if (hasCommentUI(node) || isFloatingShell(node)) needsScan = true;
+                });
+            } else if (mutation.type === 'attributes') {
+                const target = mutation.target;
+                if (target.nodeType !== 1 || !isOutsideImmersive(target)) continue;
+                if (isNativeModalCandidate(target) || hasCommentUI(target)) {
+                    themeNativeModal(target);
+                    needsScan = true;
+                }
+            }
+        }
+        if (needsScan) scheduleNativeModalScan(80);
+    });
+    try {
+        zhModalObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'style']
+        });
+    } catch (e) {}
+    // 点击后补扫：知乎常在点击回调里异步打开评论抽屉，等 DOM 与样式稳定后再处理一次。
+    document.addEventListener('click', () => {
+        if (!window._isImmersive) return;
+        scheduleNativeModalScan(90);
+        setTimeout(() => { if (window._isImmersive) scanNativeModals(); }, 380);
+    }, true);
+    // 进入沉浸模式后再补扫一次（弹窗可能在开启沉浸前已存在）
+    window.addEventListener('zh-immersive-change', () => scheduleNativeModalScan(40));
 
     // 启动：仅在尚未配置收藏夹时后台尝试获取知乎默认收藏夹，不阻塞沉浸模式进入。
     autoInitializeDefaultCollection();

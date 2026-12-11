@@ -520,8 +520,36 @@
                     stats.replaced++;
                 }
             });
+            sanitizeShareExternalReferences(root);
         }
         return stats;
+    }
+
+    // Canvas 只要遇到一个未内联的外链资源就会污染，连 CSS 里的 url(...) 也算。
+    // 严格模式下把残留外链全部清掉，data:/blob:/锚点引用保留。
+    function sanitizeShareExternalReferences(root) {
+        const isSafeUrl = value => /^(data:|blob:|#|$)/i.test(String(value || '').trim());
+        const sanitizeCss = css => String(css || '')
+            .replace(/@import[^;]+;/gi, '')
+            .replace(/url\(\s*(['"]?)([^)]*?)\1\s*\)/gi, (match, quote, url) => isSafeUrl(url) ? match : 'none');
+
+        root.querySelectorAll('style').forEach(el => {
+            const cleaned = sanitizeCss(el.textContent);
+            if (cleaned !== el.textContent) el.textContent = cleaned;
+        });
+        root.querySelectorAll('link, base').forEach(el => el.remove());
+        const attrs = ['src', 'href', 'xlink:href', 'poster', 'background', 'srcset', 'data-src', 'data-original', 'data-srcset'];
+        root.querySelectorAll('*').forEach(el => {
+            const style = el.getAttribute('style');
+            if (style) {
+                const cleaned = sanitizeCss(style);
+                if (cleaned !== style) el.setAttribute('style', cleaned);
+            }
+            attrs.forEach(attr => {
+                const value = el.getAttribute(attr);
+                if (value && !isSafeUrl(value)) el.removeAttribute(attr);
+            });
+        });
     }
 
     function stripShareImagesForPng(root) {
@@ -577,6 +605,7 @@
         let imageRemovedCount = 0;
         if (options.stripImages) {
             const stripStats = stripShareImagesForPng(page);
+            sanitizeShareExternalReferences(page);
             imageRemovedCount = stripStats.removed || 0;
             if (imageRemovedCount > 0) {
                 const note = document.createElement('div');
@@ -587,7 +616,8 @@
                 else page.appendChild(note);
             }
         } else if (options.inlineImages) {
-            const imageStats = await inlineShareImages(page, { strict: false });
+            // 截图/位图导出必须严格内联：任何漏网的外链图片或 CSS url() 都会污染 Canvas。
+            const imageStats = await inlineShareImages(page, { strict: true });
             imageFallbackCount = imageStats?.replaced || 0;
         }
         const width = 900;
@@ -605,7 +635,10 @@
         const style = document.createElement('style');
         style.textContent = getZeroLossShareCSS();
         root.appendChild(style);
-        root.appendChild(pageNode.cloneNode(true));
+        const clone = pageNode.cloneNode(true);
+        // 即便图片已转成 data:，也显式声明 CORS 模式，减少浏览器把 SVG 内图片当作跨域资源的概率。
+        clone.querySelectorAll?.('img').forEach(img => img.setAttribute('crossorigin', 'anonymous'));
+        root.appendChild(clone);
         return new XMLSerializer().serializeToString(root);
     }
 
@@ -712,5 +745,65 @@ ${page.xhtml}
         } catch (err) {
             removeCollectOverlay();
             alert(`零损分享失败：${err.message}`);
+        }
+    }
+
+    // 一键截图：优先导出 PNG 长图；若浏览器禁止 SVG foreignObject 转位图，
+    // 自动降级为 SVG 长图（图片以 data: 内嵌，完整保留），不再弹出失败提示。
+    async function runScreenshot() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        let content = null;
+
+        try {
+            showCollectOverlay('正在生成截图...');
+            content = getZeroLossShareContent();
+            const titlePart = sanitizeShareFilename(content.title || content.sourceType) || '知乎内容';
+            const pngName = `截图-${titlePart}-${stamp}.png`;
+            const svgName = `截图-${titlePart}-${stamp}.svg`;
+
+            // 第一版：严格内联所有图片，尽量导出真正的 PNG。
+            const richPage = await renderZeroLossSharePage(content.node, {
+                inlineImages: true,
+                format: 'png'
+            });
+            let activePage = richPage;
+            let blob = null;
+
+            try {
+                blob = await renderSvgToImageBlob(
+                    buildZeroLossShareSVG(richPage), richPage.width, richPage.height, 'image/png'
+                );
+            } catch (pngErr) {
+                // 第二版：极少数浏览器连 foreignObject 转位图都禁止，先试无图版 PNG。
+                try {
+                    showCollectOverlay('PNG 转换受限，正在尝试稳定模式...');
+                    activePage = await renderZeroLossSharePage(content.node, {
+                        stripImages: true,
+                        format: 'png'
+                    });
+                    blob = await renderSvgToImageBlob(
+                        buildZeroLossShareSVG(activePage), activePage.width, activePage.height, 'image/png'
+                    );
+                } catch (fallbackErr) {
+                    // 最终兜底：直接给 SVG，图片仍是内嵌 data:，不经过 Canvas。
+                    downloadTextFile(svgName, buildZeroLossShareSVG(richPage), 'image/svg+xml;charset=utf-8');
+                    const imageTip = richPage.imageFallbackCount ? `（${richPage.imageFallbackCount} 张图片已占位）` : '';
+                    showCollectOverlay(`浏览器禁止 PNG 导出，已自动改用 SVG 长图：${svgName}${imageTip}`);
+                    setTimeout(removeCollectOverlay, 2600);
+                    return;
+                }
+            }
+
+            downloadBlobFile(pngName, blob);
+            const imageTip = activePage.imageRemovedCount
+                ? `（已忽略 ${activePage.imageRemovedCount} 张图片）`
+                : (activePage.imageFallbackCount ? `（${activePage.imageFallbackCount} 张图片已占位）` : '');
+            showCollectOverlay(`截图已保存：${pngName}${imageTip}`);
+            setTimeout(removeCollectOverlay, 1600);
+        } catch (err) {
+            removeCollectOverlay();
+            alert(`截图失败：${err.message || String(err)}`);
         }
     }

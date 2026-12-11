@@ -664,7 +664,7 @@
                 onLoadNext: (controller, status) => refreshHomeAfterScroll(sentinel, controller, status),
                 onCommit: batch => {
                     if (batch?.length) {
-                        renderHomeList({ focusLatestBatch: true, smoothFocus: true });
+                        appendHomeScrollBatch();
                         return true;
                     }
                     sentinel.classList.remove('is-loading');
@@ -675,6 +675,86 @@
                 }
             });
         };
+    }
+
+    function createHomeCard(itemRecord, indexInGroup, groupIndex) {
+        const card = document.createElement('div');
+        card.className = 'zh-home-card';
+        if (groupIndex === 0 && indexInGroup === 0 && getHomeFeedMode() === 'scroll') {
+            card.classList.add('zh-feed-batch-anchor');
+        }
+
+        const title = document.createElement('div');
+        title.className = 'zh-home-card-title';
+        title.textContent = itemRecord.title || '知乎推荐内容';
+
+        const meta = document.createElement('div');
+        meta.className = 'zh-home-card-meta';
+        if (itemRecord.authorAvatar) {
+            const avatar = document.createElement('img');
+            avatar.src = itemRecord.authorAvatar;
+            avatar.alt = '';
+            meta.appendChild(avatar);
+        }
+        const metaText = document.createElement('span');
+        metaText.textContent = itemRecord.author || '未知作者';
+        meta.appendChild(metaText);
+        if (itemRecord.type) {
+            const typeTag = document.createElement('span');
+            typeTag.className = 'zh-home-card-type';
+            typeTag.textContent = itemRecord.type;
+            meta.appendChild(typeTag);
+        }
+
+        const snippet = document.createElement('p');
+        snippet.className = 'zh-home-card-snippet';
+        snippet.textContent = itemRecord.snippet || '';
+
+        card.appendChild(title);
+        card.appendChild(meta);
+        if (itemRecord.snippet) card.appendChild(snippet);
+        const stats = getHomeCardStats(itemRecord);
+        if (stats.length) {
+            const statsFooter = document.createElement('div');
+            statsFooter.className = 'zh-home-card-stats';
+            stats.forEach(value => {
+                const stat = document.createElement('span');
+                stat.textContent = value;
+                statsFooter.appendChild(stat);
+            });
+            card.appendChild(statsFooter);
+        }
+        card.addEventListener('click', () => {
+            _homeState.listScrollY = window.scrollY;
+            renderHomeItem(indexInGroup, groupIndex);
+        });
+        return card;
+    }
+
+    // 滚动加载下一批时只增量追加新卡片，不清空重建整个列表、不改滚动位置，
+    // 避免「闪烁 + 跳到新批次开头」。
+    function appendHomeScrollBatch() {
+        const wrapper = document.getElementById('immersive-wrapper');
+        const grid = wrapper?.querySelector('.zh-home-grid');
+        if (!grid) return false;
+        const groups = normalizeHomeGroups(_homeState.groups);
+        const groupIndex = groups.length - 1;
+        const group = groups[groupIndex] || [];
+        if (!group.length) return false;
+
+        if (groupIndex > 0) {
+            const divider = document.createElement('div');
+            divider.className = 'zh-feed-batch-divider zh-feed-batch-anchor';
+            divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · ${group.length} 条推荐</span>`;
+            grid.appendChild(divider);
+        }
+        group.forEach((itemRecord, indexInGroup) => {
+            grid.appendChild(createHomeCard(itemRecord, indexInGroup, groupIndex));
+        });
+        const counter = wrapper.querySelector('.zh-home-scroll-count');
+        if (counter) counter.textContent = `已加载 ${syncHomeItemsFromGroups().length} 条`;
+        setupImageToggles();
+        return true;
     }
 
     function renderHomeList(options = {}) {
@@ -711,57 +791,7 @@
                 divider.innerHTML = `<span>第 ${groupIndex + 1} 批 · 6 条推荐</span>`;
                 grid.appendChild(divider);
             }
-            const card = document.createElement('div');
-            card.className = 'zh-home-card';
-            if (groupIndex === 0 && indexInGroup === 0 && getHomeFeedMode() === 'scroll') {
-                card.classList.add('zh-feed-batch-anchor');
-            }
-
-            const title = document.createElement('div');
-            title.className = 'zh-home-card-title';
-            title.textContent = itemRecord.title || '知乎推荐内容';
-
-            const meta = document.createElement('div');
-            meta.className = 'zh-home-card-meta';
-            if (itemRecord.authorAvatar) {
-                const avatar = document.createElement('img');
-                avatar.src = itemRecord.authorAvatar;
-                avatar.alt = '';
-                meta.appendChild(avatar);
-            }
-            const metaText = document.createElement('span');
-            metaText.textContent = itemRecord.author || '未知作者';
-            meta.appendChild(metaText);
-            if (itemRecord.type) {
-                const typeTag = document.createElement('span');
-                typeTag.className = 'zh-home-card-type';
-                typeTag.textContent = itemRecord.type;
-                meta.appendChild(typeTag);
-            }
-
-            const snippet = document.createElement('p');
-            snippet.className = 'zh-home-card-snippet';
-            snippet.textContent = itemRecord.snippet || '';
-
-            card.appendChild(title);
-            card.appendChild(meta);
-            if (itemRecord.snippet) card.appendChild(snippet);
-            const stats = getHomeCardStats(itemRecord);
-            if (stats.length) {
-                const statsFooter = document.createElement('div');
-                statsFooter.className = 'zh-home-card-stats';
-                stats.forEach(value => {
-                    const stat = document.createElement('span');
-                    stat.textContent = value;
-                    statsFooter.appendChild(stat);
-                });
-                card.appendChild(statsFooter);
-            }
-            card.addEventListener('click', () => {
-                _homeState.listScrollY = window.scrollY;
-                renderHomeItem(indexInGroup, groupIndex);
-            });
-            grid.appendChild(card);
+            grid.appendChild(createHomeCard(itemRecord, indexInGroup, groupIndex));
         });
         wrapper.appendChild(grid);
         const activateScrollRefresh = prepareHomeScrollRefresh(wrapper);

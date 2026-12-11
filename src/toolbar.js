@@ -54,6 +54,23 @@
             }
         });
 
+        const screenshotBtn = document.createElement('button');
+        screenshotBtn.id = 'zh-screenshot-btn';
+        screenshotBtn.className = 'zh-square-btn';
+        screenshotBtn.title = '截图 (当前阅读内容导出为 PNG)';
+        screenshotBtn.innerHTML = ICONS.screenshot;
+        if (isHomePage() || isFollowPage()) {
+            screenshotBtn.classList.add('zh-btn-disabled');
+            screenshotBtn.title = '截图 (当前页面不可用)';
+        }
+        screenshotBtn.addEventListener('click', () => {
+            if (isHomePage() || isFollowPage()) {
+                showToast('截图目前仅支持文章正文或回答单篇阅读页哦~');
+            } else {
+                runScreenshot();
+            }
+        });
+
         const spaceBtn = document.createElement('button');
         spaceBtn.id = 'zh-space-btn';
         spaceBtn.className = 'zh-square-btn';
@@ -89,6 +106,7 @@
         toolsPanel.appendChild(translateBtn);
         toolsPanel.appendChild(radarBtn);
         toolsPanel.appendChild(shareBtn);
+        toolsPanel.appendChild(screenshotBtn);
         toolsPanel.appendChild(settingsBtn);
         toolsPanel.appendChild(helpBtn);
         toolsPanel.appendChild(githubBtn);
@@ -203,6 +221,10 @@
         if (_questionState.collecting || _homeState.collecting || _followState.collecting) return;
         if (window._isImmersive) exitImmersive();
         else enterImmersive();
+        // 通知弹窗主题化逻辑重新扫描（进入沉浸后可能存在已打开的原生弹窗）
+        setTimeout(() => {
+            try { window.dispatchEvent(new Event('zh-immersive-change')); } catch (e) {}
+        }, 60);
     };
 
 function enterImmersive() {

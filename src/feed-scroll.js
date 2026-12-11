@@ -1,6 +1,5 @@
     const FEED_PREFETCH_GROUP_COUNT = 3;
-    const FEED_LOAD_MIN_DELAY = 400;
-    const FEED_LOAD_MAX_DELAY = 700;
+    const FEED_RETRY_COOLDOWN_MS = 900;
     let _feedScrollController = null;
 
     function createFeedPrefetchManager(options) {
@@ -131,41 +130,18 @@
         sentinel.appendChild(indicator);
         sentinel.appendChild(status);
 
+        // 滚动加载改为「接近底部自动加载」，不再劫持滚轮做拉力计量。
+        // 旧实现：每次 wheel/touchmove 都 preventDefault + rAF 强制 scrollTo 到底部，
+        // 且 260ms 不继续滚就把进度清零，表现为回弹、必须快速连滚几次才触发。
         const controller = {
             destroyed: false,
             loading: false,
-            distance: 0,
-            threshold: Math.max(1, Math.round((window.innerHeight || document.documentElement.clientHeight || 720) * 0.5)),
-            releaseTimer: null,
-            lastTouchY: null,
+            userIntent: false,
+            retryAfter: 0,
+            observer: null,
             requestAdvance: null,
             retry: null,
             destroy: null
-        };
-
-        const gateIsVisible = () => {
-            const rect = sentinel.getBoundingClientRect();
-            const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-            return rect.top <= viewportHeight + 4 && rect.bottom >= viewportHeight - 150;
-        };
-
-        const pinGateToViewport = () => {
-            requestAnimationFrame(() => {
-                if (controller.destroyed || (!sentinel.classList.contains('is-pulling') && !controller.loading)) return;
-                const height = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
-                window.scrollTo(0, Math.max(0, height - (window.innerHeight || 0)));
-            });
-        };
-
-        const clearReleaseTimer = () => {
-            if (controller.releaseTimer === null) return;
-            clearTimeout(controller.releaseTimer);
-            controller.releaseTimer = null;
-        };
-
-        const enableScrollSnap = () => {
-            if (controller.destroyed) return;
-            document.documentElement.classList.add('zh-feed-scroll-snap');
         };
 
         const setPullRatio = ratio => {
@@ -178,112 +154,79 @@
             progressValue.textContent = `${percent}%`;
         };
 
-        const resetGate = () => {
-            if (controller.loading || controller.destroyed) return;
-            clearReleaseTimer();
-            controller.distance = 0;
-            setPullRatio(0);
-            sentinel.classList.remove('is-pulling', 'is-error');
-            sentinel.setAttribute('aria-busy', 'false');
-            status.textContent = '';
-        };
-
-        const scheduleRelease = () => {
-            clearReleaseTimer();
-            controller.releaseTimer = setTimeout(resetGate, 260);
-        };
-
         const requestAdvance = async () => {
             if (controller.destroyed || controller.loading || !sentinel.isConnected) return;
-            clearReleaseTimer();
+            if (Date.now() < controller.retryAfter) return;
+            if (typeof hasNext === 'function' && !hasNext()) {
+                void onCommit([], controller, status);
+                return;
+            }
+            // 消费本次「用户主动下滑」意图：加载完成后必须再次由用户触发，
+            // 防止重建控制器 / 惯性滚动导致无人干预的连锁加载。
+            controller.userIntent = false;
             controller.loading = true;
-            sentinel.classList.remove('is-pulling', 'is-error');
+            sentinel.classList.remove('is-error');
             sentinel.classList.add('is-loading');
             setPullRatio(1);
             sentinel.setAttribute('aria-busy', 'true');
             progressValue.textContent = '...';
             status.textContent = labels.loading || '正在准备下一组...';
-            pinGateToViewport();
-
-            const simulatedDelay = FEED_LOAD_MIN_DELAY
-                + Math.round(Math.random() * (FEED_LOAD_MAX_DELAY - FEED_LOAD_MIN_DELAY));
             try {
-                const [result] = await Promise.all([
-                    onLoadNext(controller, status),
-                    new Promise(resolve => setTimeout(resolve, simulatedDelay))
-                ]);
+                // 直接等待数据就绪，不再加 400~700ms 的人为延迟。
+                const result = await onLoadNext(controller, status);
                 if (controller.destroyed) return;
                 await onCommit(result, controller, status);
+                // 增量追加不会重建加载门，这里手动复位视觉状态并释放锁。
+                controller.loading = false;
+                if (!controller.destroyed) {
+                    sentinel.classList.remove('is-loading');
+                    setPullRatio(0);
+                    sentinel.setAttribute('aria-busy', 'false');
+                    status.textContent = '';
+                }
             } catch (error) {
                 if (controller.destroyed) return;
                 controller.loading = false;
-                controller.distance = 0;
+                controller.retryAfter = Date.now() + FEED_RETRY_COOLDOWN_MS;
                 sentinel.classList.remove('is-loading');
                 sentinel.classList.add('is-error');
                 setPullRatio(0.72);
                 sentinel.setAttribute('aria-busy', 'false');
                 status.textContent = labels.error || '网络未跟上，继续向下滚动重试';
-                scheduleRelease();
             }
         };
 
-        const recordPull = delta => {
-            if (controller.destroyed || controller.loading || !Number.isFinite(delta) || delta <= 0) return;
-            if (typeof hasNext === 'function' && !hasNext()) {
-                void onCommit([], controller, status);
-                return;
-            }
-            controller.distance = Math.min(controller.threshold, controller.distance + delta);
-            const ratio = controller.distance / controller.threshold;
-            sentinel.classList.remove('is-error');
-            sentinel.classList.add('is-pulling');
-            setPullRatio(ratio);
-            status.textContent = ratio >= 0.72
-                ? (labels.release || '再滚动一点即可切换')
-                : (labels.pull || '继续向下滚动');
-            pinGateToViewport();
-            scheduleRelease();
-            if (ratio >= 1) void requestAdvance();
+        // 只有加载门真正接近视口底部时才允许触发。
+        // 之前用 1.5 屏的宽范围，加载后重新定位到新批次开头时 sentinel 仍在范围内，
+        // 新控制器一挂载就再次触发，造成「一直加载」。
+        const gateIsVisible = () => {
+            const rect = sentinel.getBoundingClientRect();
+            const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+            return rect.top <= viewportHeight + 80 && rect.bottom >= viewportHeight - 120;
         };
 
+        const maybeAdvance = () => {
+            if (controller.destroyed || controller.loading || !controller.userIntent || !gateIsVisible()) return;
+            void requestAdvance();
+        };
+
+        // 所有监听都是 passive：不再阻止浏览器默认滚动，彻底消除回弹/卡顿。
+        // scroll 只负责检查位置，不授予「用户意图」——否则加载后的程序性 scrollTo
+        // 也会把它点亮，从而连锁加载；意图只由真实输入事件授予。
+        const onScroll = () => maybeAdvance();
         const onWheel = event => {
-            if (controller.destroyed || controller.loading) return;
-            if (event.deltaY !== 0) enableScrollSnap();
-            if (event.deltaY < 0) {
-                resetGate();
-                return;
+            if (event.deltaY <= 0) return;
+            controller.userIntent = true;
+            maybeAdvance();
+        };
+        const onTouchStart = () => { controller.userIntent = true; };
+        const onTouchMove = () => maybeAdvance();
+        const onPointerDown = () => { controller.userIntent = true; };
+        const onKeyDown = event => {
+            if (['PageDown', 'End', 'ArrowDown', ' '].includes(event.key)) {
+                controller.userIntent = true;
+                maybeAdvance();
             }
-            if (event.deltaY <= 0 || !gateIsVisible()) return;
-            event.preventDefault();
-            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? (window.innerHeight || 1) : 1;
-            recordPull(event.deltaY * unit);
-        };
-
-        const onTouchStart = event => {
-            controller.lastTouchY = event.touches[0]?.clientY ?? null;
-        };
-
-        const onTouchMove = event => {
-            const touchY = event.touches[0]?.clientY;
-            if (!Number.isFinite(touchY) || !Number.isFinite(controller.lastTouchY)) return;
-            const delta = controller.lastTouchY - touchY;
-            controller.lastTouchY = touchY;
-            if (delta !== 0) enableScrollSnap();
-            if (delta < 0) {
-                resetGate();
-                return;
-            }
-            if (delta <= 0 || !gateIsVisible()) return;
-            event.preventDefault();
-            recordPull(delta);
-        };
-
-        const onResize = () => {
-            const previousThreshold = controller.threshold;
-            controller.threshold = Math.max(1, Math.round((window.innerHeight || document.documentElement.clientHeight || 720) * 0.5));
-            if (!controller.distance || controller.loading) return;
-            controller.distance = Math.min(controller.threshold, controller.distance * controller.threshold / previousThreshold);
-            setPullRatio(controller.distance / controller.threshold);
         };
 
         controller.requestAdvance = requestAdvance;
@@ -291,11 +234,13 @@
         controller.destroy = () => {
             if (controller.destroyed) return;
             controller.destroyed = true;
-            clearReleaseTimer();
+            controller.observer?.disconnect();
+            window.removeEventListener('scroll', onScroll);
             window.removeEventListener('wheel', onWheel);
             window.removeEventListener('touchstart', onTouchStart);
             window.removeEventListener('touchmove', onTouchMove);
-            window.removeEventListener('resize', onResize);
+            window.removeEventListener('pointerdown', onPointerDown);
+            window.removeEventListener('keydown', onKeyDown);
             document.documentElement.classList.remove('zh-feed-scroll-snap');
             sentinel.classList.remove('is-pulling', 'is-loading', 'is-error');
             sentinel.style.removeProperty('--zh-feed-pull-ratio');
@@ -303,10 +248,18 @@
             sentinel.style.removeProperty('height');
         };
 
-        window.addEventListener('wheel', onWheel, { passive: false });
+        if (typeof IntersectionObserver === 'function') {
+            controller.observer = new IntersectionObserver(entries => {
+                if (entries.some(entry => entry.isIntersecting)) maybeAdvance();
+            }, { rootMargin: '0px 0px 15% 0px' });
+            controller.observer.observe(sentinel);
+        }
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('wheel', onWheel, { passive: true });
         window.addEventListener('touchstart', onTouchStart, { passive: true });
-        window.addEventListener('touchmove', onTouchMove, { passive: false });
-        window.addEventListener('resize', onResize, { passive: true });
+        window.addEventListener('touchmove', onTouchMove, { passive: true });
+        window.addEventListener('pointerdown', onPointerDown, { passive: true });
+        window.addEventListener('keydown', onKeyDown, { passive: true });
         _feedScrollController = controller;
         return controller;
     }
